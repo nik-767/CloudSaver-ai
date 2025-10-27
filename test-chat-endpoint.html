@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Chat Endpoint</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        #response {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>Chat Endpoint Test</h1>
+    
+    <div id="status"></div>
+    
+    <div>
+        <button onclick="testBackend()">1. Test Backend Connection</button>
+        <button onclick="testChat('Why is my AWS bill high?')">2. Test AWS Question</button>
+        <button onclick="testChat('How can I save money?')">3. Test Savings Question</button>
+        <button onclick="testChat('Who won the cricket match?')">4. Test Off-topic</button>
+    </div>
+    
+    <div id="response"></div>
+
+    <script>
+        async function testBackend() {
+            const status = document.getElementById('status');
+            const response = document.getElementById('response');
+            
+            try {
+                const res = await fetch('http://localhost:8000/');
+                const data = await res.json();
+                
+                status.className = 'status success';
+                status.textContent = '✅ Backend is running!';
+                response.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = '❌ Cannot connect to backend: ' + error.message;
+                response.textContent = '';
+            }
+        }
+
+        async function testChat(message) {
+            const status = document.getElementById('status');
+            const response = document.getElementById('response');
+            
+            status.textContent = '⏳ Testing chat endpoint...';
+            
+            try {
+                const res = await fetch('http://localhost:8000/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        history: []
+                    })
+                });
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+                }
+                
+                const data = await res.json();
+                
+                status.className = 'status success';
+                status.textContent = '✅ Chat endpoint working!';
+                response.textContent = `Question: ${message}\n\nResponse:\n${data.response}`;
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = '❌ Chat endpoint error: ' + error.message;
+                response.textContent = error.stack || error.message;
+            }
+        }
+
+        // Auto-test on load
+        window.onload = () => {
+            testBackend();
+        };
+    </script>
+</body>
+</html>

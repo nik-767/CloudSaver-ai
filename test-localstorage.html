@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocalStorage Checker - CloudSaver AI</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 { color: #1e40af; }
+        h2 { color: #3b82f6; margin-top: 0; }
+        pre {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .status.yes { background: #dcfce7; color: #166534; }
+        .status.no { background: #fee2e2; color: #991b1b; }
+        button {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        button:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+    <h1>🔍 CloudSaver AI - LocalStorage Checker</h1>
+    
+    <div class="card">
+        <h2>Data Source Status</h2>
+        <p>
+            <strong>Data Source:</strong> 
+            <span class="status" id="dataSourceStatus">Checking...</span>
+        </p>
+        <p>
+            <strong>Imported Data Present:</strong> 
+            <span class="status" id="dataPresent">Checking...</span>
+        </p>
+        <p>
+            <strong>Record Count:</strong> 
+            <span id="recordCount">-</span>
+        </p>
+    </div>
+
+    <div class="card" id="dataPreview" style="display:none;">
+        <h2>📊 Imported Data Preview</h2>
+        <pre id="dataContent"></pre>
+    </div>
+
+    <div class="card">
+        <h2>🛠️ Actions</h2>
+        <button onclick="clearData()">Clear Imported Data (Reset to Demo)</button>
+        <p style="font-size: 14px; color: #64748b; margin-top: 10px;">
+            This will remove imported data and reload the dashboard with demo data.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2>ℹ️ Instructions</h2>
+        <ol style="line-height: 1.8; color: #475569;">
+            <li>If "Data Source" shows <strong>"imported"</strong> and you have records, your import was successful!</li>
+            <li>Refresh the dashboard (Ctrl+F5) to see your imported data</li>
+            <li>If you want to switch back to demo data, click the "Clear" button above</li>
+            <li>After importing new data, close this tab and refresh your dashboard</li>
+        </ol>
+    </div>
+
+    <script>
+        function checkLocalStorage() {
+            const dataSource = localStorage.getItem('dataSource');
+            const importedData = localStorage.getItem('importedCloudData');
+            
+            // Data Source Status
+            const dataSourceEl = document.getElementById('dataSourceStatus');
+            if (dataSource === 'imported') {
+                dataSourceEl.textContent = 'IMPORTED';
+                dataSourceEl.className = 'status yes';
+            } else {
+                dataSourceEl.textContent = dataSource || 'DEMO';
+                dataSourceEl.className = 'status no';
+            }
+            
+            // Data Present
+            const dataPresentEl = document.getElementById('dataPresent');
+            if (importedData) {
+                dataPresentEl.textContent = 'YES';
+                dataPresentEl.className = 'status yes';
+                
+                try {
+                    const parsed = JSON.parse(importedData);
+                    document.getElementById('recordCount').textContent = 
+                        Array.isArray(parsed) ? `${parsed.length} records` : 'Invalid format';
+                    
+                    // Show preview
+                    document.getElementById('dataPreview').style.display = 'block';
+                    document.getElementById('dataContent').textContent = 
+                        JSON.stringify(parsed.slice(0, 3), null, 2) + 
+                        (parsed.length > 3 ? '\n\n... and ' + (parsed.length - 3) + ' more records' : '');
+                } catch (e) {
+                    document.getElementById('recordCount').textContent = 'Error parsing data';
+                }
+            } else {
+                dataPresentEl.textContent = 'NO';
+                dataPresentEl.className = 'status no';
+                document.getElementById('recordCount').textContent = '0 records';
+            }
+        }
+
+        function clearData() {
+            if (confirm('Are you sure you want to clear imported data and return to demo data?')) {
+                localStorage.removeItem('importedCloudData');
+                localStorage.removeItem('dataSource');
+                alert('✅ Cleared! Refreshing page...');
+                location.reload();
+            }
+        }
+
+        // Check on load
+        checkLocalStorage();
+    </script>
+</body>
+</html>

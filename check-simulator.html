@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulator Diagnostics - CloudSaver AI</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 { color: #1e40af; margin-top: 0; }
+        h2 { color: #3b82f6; margin-top: 0; font-size: 18px; }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .status.ok { background: #dcfce7; color: #166534; }
+        .status.error { background: #fee2e2; color: #991b1b; }
+        pre {
+            background: #f1f5f9;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th { background: #f9fafb; font-weight: 600; }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+        button:hover { background: #2563eb; }
+        .red { background: #ef4444; }
+        .red:hover { background: #dc2626; }
+        .scenario {
+            background: #f9fafb;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 8px 0;
+        }
+        .value { font-weight: 600; color: #059669; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Simulator Diagnostics</h1>
+    
+    <div class="card">
+        <h2>📊 Imported Data Status</h2>
+        <p>
+            <strong>Data Source:</strong> 
+            <span class="status" id="dataStatus">Checking...</span>
+        </p>
+        <p>
+            <strong>Records Found:</strong> 
+            <span id="recordCount">-</span>
+        </p>
+        <p>
+            <strong>Total Cost:</strong> 
+            <span id="totalCost" class="value">-</span>
+        </p>
+    </div>
+
+    <div class="card" id="dataTable" style="display:none;">
+        <h2>📋 Your Imported Data</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Service</th>
+                    <th>Provider</th>
+                    <th>Cost</th>
+                    <th>Region</th>
+                </tr>
+            </thead>
+            <tbody id="dataTableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="card" id="simResults" style="display:none;">
+        <h2>🧪 Test Simulations</h2>
+        <div id="simulationTests"></div>
+    </div>
+
+    <div class="card">
+        <h2>🛠️ Actions</h2>
+        <button onclick="runTests()">Run Simulator Tests</button>
+        <button onclick="window.location.href='http://localhost:3000'">Open App</button>
+        <button class="red" onclick="clearData()">Clear Data</button>
+    </div>
+
+    <div class="card">
+        <h2>ℹ️ Instructions</h2>
+        <ol style="line-height: 1.8; color: #475569;">
+            <li><strong>First, import your data</strong> via the app's Data Import page</li>
+            <li><strong>Click "Run Simulator Tests"</strong> to verify simulations work</li>
+            <li><strong>Check the results</strong> - you should see 5 scenarios with calculated savings</li>
+            <li>If any scenario shows errors, check the browser console (F12)</li>
+            <li><strong>Open App</strong> to test in the actual simulator page</li>
+        </ol>
+    </div>
+
+    <script>
+        function getImportedData() {
+            try {
+                const dataSource = localStorage.getItem('dataSource');
+                if (dataSource === 'imported') {
+                    const data = localStorage.getItem('importedCloudData');
+                    if (data) {
+                        return JSON.parse(data);
+                    }
+                }
+            } catch (e) {
+                console.error('Error reading data:', e);
+            }
+            return null;
+        }
+
+        function simulateScenario(data, scenario, params = {}) {
+            const totalCost = data.reduce((sum, row) => sum + (row.cost || 0), 0);
+            let savings = 0;
+            let details = {};
+
+            switch (scenario) {
+                case 'shutdown_idle':
+                    savings = totalCost * 0.30;
+                    details = {
+                        scenario: 'Shutdown Idle Resources',
+                        assumption: '30% of resources are idle',
+                        affected_resources: data.length,
+                        monthly_savings: savings.toFixed(2)
+                    };
+                    break;
+
+                case 'downsize_underutilized':
+                    savings = totalCost * 0.40;
+                    details = {
+                        scenario: 'Downsize Underutilized',
+                        assumption: '40% cost reduction',
+                        affected_resources: Math.floor(data.length * 0.6),
+                        monthly_savings: savings.toFixed(2)
+                    };
+                    break;
+
+                case 'remove_orphaned':
+                    savings = Math.min(totalCost * 0.15, 150);
+                    details = {
+                        scenario: 'Remove Orphaned Resources',
+                        assumption: '15% or max $150',
+                        estimated_orphaned: Math.floor(data.length * 0.2),
+                        monthly_savings: savings.toFixed(2)
+                    };
+                    break;
+
+                case 'reserved_instances':
+                    const discount = (params.discount_percentage || 35) / 100;
+                    savings = totalCost * discount;
+                    details = {
+                        scenario: 'Reserved Instances',
+                        discount_percentage: params.discount_percentage || 35,
+                        commitment_months: params.commitment_months || 12,
+                        monthly_savings: savings.toFixed(2),
+                        annual_savings: (savings * 12).toFixed(2)
+                    };
+                    break;
+
+                case 'schedule_resources':
+                    const hoursOff = params.hours_off_per_day || 12;
+                    const savingsPercent = hoursOff / 24;
+                    savings = totalCost * savingsPercent;
+                    details = {
+                        scenario: 'Schedule Start/Stop',
+                        hours_off_per_day: hoursOff,
+                        savings_percentage: (savingsPercent * 100).toFixed(1) + '%',
+                        monthly_savings: savings.toFixed(2)
+                    };
+                    break;
+            }
+
+            return {
+                current_cost: totalCost.toFixed(2),
+                projected_cost: (totalCost - savings).toFixed(2),
+                savings: savings.toFixed(2),
+                savings_percentage: ((savings / totalCost) * 100).toFixed(1) + '%',
+                details
+            };
+        }
+
+        function checkData() {
+            const data = getImportedData();
+            const statusEl = document.getElementById('dataStatus');
+            
+            if (data && data.length > 0) {
+                statusEl.textContent = 'IMPORTED';
+                statusEl.className = 'status ok';
+                
+                const totalCost = data.reduce((sum, row) => sum + (row.cost || 0), 0);
+                document.getElementById('recordCount').textContent = data.length + ' records';
+                document.getElementById('totalCost').textContent = '$' + totalCost.toFixed(2);
+                
+                // Show data table
+                document.getElementById('dataTable').style.display = 'block';
+                const tbody = document.getElementById('dataTableBody');
+                tbody.innerHTML = data.map(row => `
+                    <tr>
+                        <td>${row.date || 'N/A'}</td>
+                        <td>${row.service || 'N/A'}</td>
+                        <td>${row.provider || 'N/A'}</td>
+                        <td>$${(row.cost || 0).toFixed(2)}</td>
+                        <td>${row.region || 'N/A'}</td>
+                    </tr>
+                `).join('');
+            } else {
+                statusEl.textContent = 'NO DATA';
+                statusEl.className = 'status error';
+                document.getElementById('recordCount').textContent = '0 records';
+                document.getElementById('totalCost').textContent = '$0.00';
+            }
+        }
+
+        function runTests() {
+            const data = getImportedData();
+            if (!data || data.length === 0) {
+                alert('❌ No imported data found! Please import data first.');
+                return;
+            }
+
+            const scenarios = [
+                { id: 'shutdown_idle', name: '⏸️ Shutdown Idle' },
+                { id: 'downsize_underutilized', name: '📉 Downsize Underutilized' },
+                { id: 'remove_orphaned', name: '🗑️ Remove Orphaned' },
+                { id: 'reserved_instances', name: '📋 Reserved Instances', params: { discount_percentage: 40 } },
+                { id: 'schedule_resources', name: '⏰ Schedule Start/Stop', params: { hours_off_per_day: 12 } }
+            ];
+
+            const resultsDiv = document.getElementById('simulationTests');
+            resultsDiv.innerHTML = '';
+
+            scenarios.forEach(scenario => {
+                try {
+                    const result = simulateScenario(data, scenario.id, scenario.params || {});
+                    resultsDiv.innerHTML += `
+                        <div class="scenario">
+                            <strong>${scenario.name}</strong><br>
+                            Current: $${result.current_cost} → Projected: $${result.projected_cost}<br>
+                            <span class="value">💰 Savings: $${result.savings} (${result.savings_percentage})</span><br>
+                            <pre style="margin-top:8px;">${JSON.stringify(result.details, null, 2)}</pre>
+                        </div>
+                    `;
+                } catch (e) {
+                    resultsDiv.innerHTML += `
+                        <div class="scenario" style="background:#fee2e2;">
+                            <strong>${scenario.name}</strong><br>
+                            ❌ Error: ${e.message}
+                        </div>
+                    `;
+                }
+            });
+
+            document.getElementById('simResults').style.display = 'block';
+        }
+
+        function clearData() {
+            if (confirm('Clear all imported data and reset to demo?')) {
+                localStorage.removeItem('importedCloudData');
+                localStorage.removeItem('dataSource');
+                alert('✅ Data cleared!');
+                location.reload();
+            }
+        }
+
+        // Run on load
+        checkData();
+    </script>
+</body>
+</html>

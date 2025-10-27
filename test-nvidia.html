@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test NVIDIA AI Features - CloudSaver AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+        .subtitle {
+            color: rgba(255,255,255,0.9);
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .badge {
+            display: inline-block;
+            background: white;
+            color: #667eea;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            margin: 0 auto 30px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .card h3 {
+            color: #667eea;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+        .icon {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 12px;
+            transition: transform 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f7fafc;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+        .status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-success { background: #48bb78; }
+        .status-error { background: #f56565; }
+        .status-pending { background: #ed8936; animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .chat-widget {
+            grid-column: 1 / -1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 NVIDIA AI Test Dashboard</h1>
+        <p class="subtitle">Test all AI-powered features of CloudSaver AI</p>
+        <div style="text-align: center;">
+            <span class="badge">✨ Powered by NVIDIA AI</span>
+        </div>
+
+        <div class="grid">
+            <!-- Status Check -->
+            <div class="card">
+                <h3><span class="icon">🔍</span> AI Status</h3>
+                <p>Check if NVIDIA AI features are enabled</p>
+                <button class="btn" onclick="checkStatus()">Check Status</button>
+                <div id="status-result"></div>
+            </div>
+
+            <!-- Cost Analysis -->
+            <div class="card">
+                <h3><span class="icon">📊</span> Cost Analysis</h3>
+                <p>Get natural language insights about costs</p>
+                <button class="btn" onclick="getCostAnalysis()">Analyze Costs</button>
+                <div id="analysis-result"></div>
+            </div>
+
+            <!-- Anomaly Detection -->
+            <div class="card">
+                <h3><span class="icon">🚨</span> Anomaly Detection</h3>
+                <p>Detect unusual spending patterns</p>
+                <button class="btn" onclick="detectAnomalies()">Detect Anomalies</button>
+                <div id="anomaly-result"></div>
+            </div>
+
+            <!-- Enhanced Recommendation -->
+            <div class="card">
+                <h3><span class="icon">💡</span> Enhanced Recommendation</h3>
+                <p>Get detailed implementation steps</p>
+                <button class="btn" onclick="enhanceRecommendation()">Enhance</button>
+                <div id="enhance-result"></div>
+            </div>
+
+            <!-- Natural Language Q&A -->
+            <div class="card chat-widget">
+                <h3><span class="icon">💬</span> Ask AI a Question</h3>
+                <p>Ask anything about your cloud costs</p>
+                <input 
+                    type="text" 
+                    id="question-input" 
+                    placeholder="E.g., Why did my costs increase?"
+                    onkeypress="if(event.key==='Enter') askQuestion()"
+                >
+                <button class="btn" onclick="askQuestion()">Ask Question</button>
+                <div id="question-result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/ai-insights';
+
+        function showResult(elementId, content, isLoading = false, isError = false) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            
+            if (isLoading) {
+                element.innerHTML = '<div class="result loading">⏳ Loading...</div>';
+                return;
+            }
+            
+            const dotClass = isError ? 'status-error' : 'status-success';
+            element.innerHTML = `
+                <div class="result">
+                    <span class="status-dot ${dotClass}"></span>
+                    ${content}
+                </div>
+            `;
+        }
+
+        async function checkStatus() {
+            showResult('status-result', '', true);
+            try {
+                const response = await fetch(`${API_BASE}/status`);
+                const data = await response.json();
+                
+                const features = Object.entries(data.features_available)
+                    .map(([key, value]) => `• ${key}: ${value ? '✅' : '❌'}`)
+                    .join('\n');
+                
+                showResult('status-result', 
+                    `<strong>NVIDIA API Status:</strong> ${data.nvidia_api_configured ? '✅ Enabled' : '❌ Disabled'}\n\n` +
+                    `<strong>Available Features:</strong>\n${features}\n\n` +
+                    `<strong>Message:</strong> ${data.message}`
+                );
+            } catch (error) {
+                showResult('status-result', `Error: ${error.message}`, false, true);
+            }
+        }
+
+        async function getCostAnalysis() {
+            showResult('analysis-result', '', true);
+            try {
+                const response = await fetch(`${API_BASE}/cost-analysis`);
+                const data = await response.json();
+                
+                showResult('analysis-result',
+                    `<strong>AI-Powered Insights:</strong>\n\n${data.insights}\n\n` +
+                    `<strong>Model:</strong> ${data.model || 'NVIDIA LLM'}\n` +
+                    `<strong>AI Powered:</strong> ${data.ai_powered ? '✅ Yes' : '❌ No'}`
+                );
+            } catch (error) {
+                showResult('analysis-result', `Error: ${error.message}`, false, true);
+            }
+        }
+
+        async function detectAnomalies() {
+            showResult('anomaly-result', '', true);
+            try {
+                const response = await fetch(`${API_BASE}/anomaly-detection?days=30`);
+                const data = await response.json();
+                
+                let anomalyText = `<strong>Anomalies Found:</strong> ${data.anomalies_found}\n\n`;
+                
+                if (data.anomalies_found > 0) {
+                    data.anomalies.forEach((anomaly, i) => {
+                        anomalyText += `<strong>${i+1}. Day ${anomaly.day}</strong>\n`;
+                        anomalyText += `   Cost: $${anomaly.value}\n`;
+                        anomalyText += `   Severity: ${anomaly.severity}\n`;
+                        anomalyText += `   Deviation: ${anomaly.deviation.toFixed(2)}σ\n`;
+                        if (anomaly.explanation) {
+                            anomalyText += `   ${anomaly.explanation}\n`;
+                        }
+                        anomalyText += '\n';
+                    });
+                } else {
+                    anomalyText += 'No unusual patterns detected. Your costs are stable! ✅';
+                }
+                
+                showResult('anomaly-result', anomalyText);
+            } catch (error) {
+                showResult('anomaly-result', `Error: ${error.message}`, false, true);
+            }
+        }
+
+        async function enhanceRecommendation() {
+            showResult('enhance-result', '', true);
+            try {
+                const response = await fetch(`${API_BASE}/enhance-recommendation/1`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                showResult('enhance-result',
+                    `<strong>Original:</strong>\n${data.original_description}\n\n` +
+                    `<strong>AI-Enhanced Version:</strong>\n${data.enhanced_description}\n\n` +
+                    `<strong>Model:</strong> ${data.model || 'NVIDIA LLM'}`
+                );
+            } catch (error) {
+                showResult('enhance-result', `Error: ${error.message}`, false, true);
+            }
+        }
+
+        async function askQuestion() {
+            const input = document.getElementById('question-input');
+            const question = input.value.trim();
+            
+            if (!question) {
+                alert('Please enter a question!');
+                return;
+            }
+            
+            showResult('question-result', '', true);
+            try {
+                const response = await fetch(`${API_BASE}/ask?query=${encodeURIComponent(question)}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                showResult('question-result',
+                    `<strong>Your Question:</strong>\n${data.query}\n\n` +
+                    `<strong>AI Answer:</strong>\n${data.answer}\n\n` +
+                    `<strong>Model:</strong> ${data.model || 'NVIDIA LLM'}`
+                );
+            } catch (error) {
+                showResult('question-result', `Error: ${error.message}`, false, true);
+            }
+        }
+
+        // Auto-test status on load
+        window.addEventListener('load', () => {
+            setTimeout(() => checkStatus(), 500);
+        });
+    </script>
+</body>
+</html>

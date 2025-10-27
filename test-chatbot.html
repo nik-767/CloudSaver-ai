@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatBot Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        #messages {
+            border: 1px solid #ccc;
+            height: 400px;
+            overflow-y: auto;
+            padding: 10px;
+            margin-bottom: 20px;
+            background: #f9f9f9;
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .user {
+            background: #007bff;
+            color: white;
+            text-align: right;
+        }
+        .assistant {
+            background: #e9ecef;
+        }
+        #input {
+            width: 70%;
+            padding: 10px;
+            font-size: 16px;
+        }
+        #send {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        #send:disabled {
+            background: #ccc;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <h1>CloudSaver AI ChatBot Test</h1>
+    
+    <div id="status" class="status"></div>
+    
+    <div id="messages"></div>
+    
+    <div>
+        <input type="text" id="input" placeholder="Ask about cloud costs..." />
+        <button id="send" onclick="sendMessage()">Send</button>
+    </div>
+    
+    <div style="margin-top: 20px;">
+        <h3>Test Questions:</h3>
+        <ul>
+            <li><a href="#" onclick="testQuestion('Why is my AWS bill high?')">Why is my AWS bill high?</a></li>
+            <li><a href="#" onclick="testQuestion('How can I reduce my cloud costs?')">How can I reduce my cloud costs?</a></li>
+            <li><a href="#" onclick="testQuestion('What are some Azure optimization tips?')">What are some Azure optimization tips?</a></li>
+            <li><a href="#" onclick="testQuestion('Who won the cricket match?')">Who won the cricket match? (Off-topic test)</a></li>
+        </ul>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8001/api/chat';
+        let history = [];
+
+        // Test connection on load
+        window.onload = async () => {
+            try {
+                const response = await fetch('http://localhost:8001/');
+                const data = await response.json();
+                showStatus(`✓ Connected to ${data.name} v${data.version}`, 'success');
+            } catch (error) {
+                showStatus('✗ Cannot connect to backend at localhost:8001', 'error');
+            }
+        };
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        function addMessage(role, content) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.textContent = content;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            
+            history.push({ role, content });
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('input');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            addMessage('user', message);
+            input.value = '';
+            
+            const sendBtn = document.getElementById('send');
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Thinking...';
+            
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        history: history
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                addMessage('assistant', data.response);
+                showStatus('✓ Response received', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                addMessage('assistant', 'Sorry, I encountered an error. Please check if the backend is running on port 8001.');
+                showStatus(`✗ Error: ${error.message}`, 'error');
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send';
+            }
+        }
+
+        function testQuestion(question) {
+            document.getElementById('input').value = question;
+            sendMessage();
+            return false;
+        }
+
+        // Allow Enter key to send
+        document.getElementById('input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>
